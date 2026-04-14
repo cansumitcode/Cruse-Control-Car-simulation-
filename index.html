@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrendGraph — Live Trending Topics</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --border: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --tech: #8b5cf6;
+            --sports: #10b981;
+            --politics: #ef4444;
+            --entertainment: #f59e0b;
+            --science: #06b6d4;
+            --business: #ec4899;
+            --health: #14b8a6;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 24px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: var(--accent);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 8px 12px 8px 36px;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 260px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: var(--accent);
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .sidebar-section h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+
+        .filter-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            padding: 8px 12px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .filter-btn:hover {
+            background: rgba(255,255,255,0.05);
+            color: var(--text-primary);
+        }
+
+        .filter-btn.active {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .filter-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .filter-count {
+            margin-left: auto;
+            font-size: 11px;
+            background: rgba(255,255,255,0.08);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .stat-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .trending-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .trending-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .trending-item:hover {
+            background: rgba(255,255,255,0.05);
+        }
+
+        .trending-rank {
+            font-size: 11px;
+            color: var(--text-secondary);
+            width: 18px;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .trending-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .trending-heat {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .graph-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #graph {
+            width: 100%;
+            height: 100%;
+        }
+
+        .tooltip {
+            position: absolute;
+            pointer-events: none;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            font-size: 13px;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.15s;
+            min-width: 200px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        .tooltip.visible { opacity: 1; }
+
+        .tooltip-title {
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 6px;
+        }
+
+        .tooltip-category {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .tooltip-stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            color: var(--text-secondary);
+        }
+
+        .tooltip-stat span:last-child {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .detail-panel {
+            position: absolute;
+            right: 16px;
+            top: 16px;
+            width: 300px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            z-index: 50;
+            display: none;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        .detail-panel.visible { display: block; }
+
+        .detail-close {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .detail-close:hover { color: var(--text-primary); }
+
+        .detail-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .detail-category {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 14px;
+        }
+
+        .detail-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .detail-stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .detail-stat-row .label { color: var(--text-secondary); }
+        .detail-stat-row .value { font-weight: 600; }
+
+        .detail-connections h4 {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .connection-chip {
+            display: inline-block;
+            padding: 4px 10px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 6px;
+            font-size: 12px;
+            margin: 2px 4px 2px 0;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .connection-chip:hover {
+            background: rgba(59,130,246,0.2);
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .search-box input { width: 160px; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <div class="logo-icon">&#9672;</div>
+        <span>TrendGraph</span>
+        <span class="live-badge"><span class="live-dot"></span> Live</span>
+    </div>
+    <div class="header-controls">
+        <div class="search-box">
+            <span class="search-icon">&#128269;</span>
+            <input type="text" id="searchInput" placeholder="Search topics...">
+        </div>
+    </div>
+</header>
+
+<div class="main-container">
+    <aside class="sidebar">
+        <div class="sidebar-section">
+            <h3>Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value" id="statTopics">0</div>
+                    <div class="stat-label">Topics</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statConnections">0</div>
+                    <div class="stat-label">Links</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statCategories">0</div>
+                    <div class="stat-label">Categories</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statUpdates">0</div>
+                    <div class="stat-label">Updates/m</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <h3>Categories</h3>
+            <div id="filterContainer"></div>
+        </div>
+
+        <div class="sidebar-section">
+            <h3>Top Trending</h3>
+            <div id="trendingList" class="trending-list"></div>
+        </div>
+    </aside>
+
+    <div class="graph-container">
+        <svg id="graph"></svg>
+        <div class="tooltip" id="tooltip"></div>
+        <div class="detail-panel" id="detailPanel">
+            <button class="detail-close" id="detailClose">&times;</button>
+            <div id="detailContent"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ─── Category Definitions ────────────────────────────────
+const CATEGORIES = {
+    tech:          { label: 'Technology',    color: '#8b5cf6' },
+    sports:        { label: 'Sports',        color: '#10b981' },
+    politics:      { label: 'Politics',      color: '#ef4444' },
+    entertainment: { label: 'Entertainment', color: '#f59e0b' },
+    science:       { label: 'Science',       color: '#06b6d4' },
+    business:      { label: 'Business',      color: '#ec4899' },
+    health:        { label: 'Health',        color: '#14b8a6' },
+};
+
+// ─── Mock Data Generator ─────────────────────────────────
+const TOPIC_POOL = [
+    { name: 'AI Regulation', category: 'tech', baseHeat: 95 },
+    { name: 'GPT-5 Launch', category: 'tech', baseHeat: 92 },
+    { name: 'Quantum Computing', category: 'tech', baseHeat: 78 },
+    { name: 'Rust Language', category: 'tech', baseHeat: 65 },
+    { name: 'Web Assembly', category: 'tech', baseHeat: 58 },
+    { name: 'Cybersecurity', category: 'tech', baseHeat: 72 },
+    { name: 'Electric Vehicles', category: 'tech', baseHeat: 80 },
+    { name: 'Space Internet', category: 'tech', baseHeat: 55 },
+    { name: 'Champions League', category: 'sports', baseHeat: 88 },
+    { name: 'NBA Playoffs', category: 'sports', baseHeat: 85 },
+    { name: 'Tennis Grand Slam', category: 'sports', baseHeat: 70 },
+    { name: 'F1 Season', category: 'sports', baseHeat: 75 },
+    { name: 'Olympic Prep', category: 'sports', baseHeat: 68 },
+    { name: 'World Cup Qualifiers', category: 'sports', baseHeat: 82 },
+    { name: 'Climate Summit', category: 'politics', baseHeat: 86 },
+    { name: 'Trade Agreements', category: 'politics', baseHeat: 64 },
+    { name: 'Election Polls', category: 'politics', baseHeat: 90 },
+    { name: 'Tax Reform', category: 'politics', baseHeat: 60 },
+    { name: 'Immigration Policy', category: 'politics', baseHeat: 73 },
+    { name: 'Streaming Wars', category: 'entertainment', baseHeat: 77 },
+    { name: 'Movie Premiere', category: 'entertainment', baseHeat: 82 },
+    { name: 'Music Awards', category: 'entertainment', baseHeat: 74 },
+    { name: 'Gaming Release', category: 'entertainment', baseHeat: 80 },
+    { name: 'Viral TikTok', category: 'entertainment', baseHeat: 70 },
+    { name: 'Mars Mission', category: 'science', baseHeat: 84 },
+    { name: 'Gene Therapy', category: 'science', baseHeat: 76 },
+    { name: 'Dark Matter', category: 'science', baseHeat: 62 },
+    { name: 'Fusion Energy', category: 'science', baseHeat: 79 },
+    { name: 'Ocean Discovery', category: 'science', baseHeat: 56 },
+    { name: 'Stock Rally', category: 'business', baseHeat: 83 },
+    { name: 'Crypto Surge', category: 'business', baseHeat: 87 },
+    { name: 'IPO Frenzy', category: 'business', baseHeat: 71 },
+    { name: 'Fed Rate Decision', category: 'business', baseHeat: 89 },
+    { name: 'Startup Funding', category: 'business', baseHeat: 66 },
+    { name: 'Pandemic Update', category: 'health', baseHeat: 74 },
+    { name: 'Mental Health', category: 'health', baseHeat: 69 },
+    { name: 'Vaccine Research', category: 'health', baseHeat: 81 },
+    { name: 'Nutrition Study', category: 'health', baseHeat: 52 },
+    { name: 'Fitness Trends', category: 'health', baseHeat: 60 },
+];
+
+// Relationships define which topics connect
+const RELATIONSHIP_RULES = [
+    ['AI Regulation', 'GPT-5 Launch'],
+    ['AI Regulation', 'Cybersecurity'],
+    ['AI Regulation', 'Election Polls'],
+    ['GPT-5 Launch', 'Quantum Computing'],
+    ['GPT-5 Launch', 'Streaming Wars'],
+    ['Quantum Computing', 'Fusion Energy'],
+    ['Quantum Computing', 'Cybersecurity'],
+    ['Rust Language', 'Web Assembly'],
+    ['Rust Language', 'Cybersecurity'],
+    ['Electric Vehicles', 'Climate Summit'],
+    ['Electric Vehicles', 'Stock Rally'],
+    ['Electric Vehicles', 'Fusion Energy'],
+    ['Space Internet', 'Mars Mission'],
+    ['Space Internet', 'Electric Vehicles'],
+    ['Champions League', 'NBA Playoffs'],
+    ['Champions League', 'World Cup Qualifiers'],
+    ['NBA Playoffs', 'Streaming Wars'],
+    ['Tennis Grand Slam', 'Olympic Prep'],
+    ['F1 Season', 'Electric Vehicles'],
+    ['F1 Season', 'Streaming Wars'],
+    ['Olympic Prep', 'World Cup Qualifiers'],
+    ['Climate Summit', 'Fusion Energy'],
+    ['Climate Summit', 'Trade Agreements'],
+    ['Election Polls', 'Tax Reform'],
+    ['Election Polls', 'Immigration Policy'],
+    ['Election Polls', 'Fed Rate Decision'],
+    ['Trade Agreements', 'Stock Rally'],
+    ['Trade Agreements', 'Crypto Surge'],
+    ['Immigration Policy', 'Tax Reform'],
+    ['Streaming Wars', 'Movie Premiere'],
+    ['Streaming Wars', 'Gaming Release'],
+    ['Movie Premiere', 'Music Awards'],
+    ['Gaming Release', 'Viral TikTok'],
+    ['Viral TikTok', 'Music Awards'],
+    ['Mars Mission', 'Fusion Energy'],
+    ['Mars Mission', 'Dark Matter'],
+    ['Gene Therapy', 'Vaccine Research'],
+    ['Gene Therapy', 'Nutrition Study'],
+    ['Dark Matter', 'Quantum Computing'],
+    ['Ocean Discovery', 'Climate Summit'],
+    ['Stock Rally', 'Crypto Surge'],
+    ['Stock Rally', 'Fed Rate Decision'],
+    ['Crypto Surge', 'IPO Frenzy'],
+    ['IPO Frenzy', 'Startup Funding'],
+    ['Startup Funding', 'GPT-5 Launch'],
+    ['Fed Rate Decision', 'Tax Reform'],
+    ['Pandemic Update', 'Vaccine Research'],
+    ['Pandemic Update', 'Mental Health'],
+    ['Mental Health', 'Fitness Trends'],
+    ['Vaccine Research', 'Gene Therapy'],
+    ['Nutrition Study', 'Fitness Trends'],
+    ['Fitness Trends', 'Olympic Prep'],
+];
+
+// ─── State ───────────────────────────────────────────────
+let nodes = [];
+let links = [];
+let activeFilters = new Set(Object.keys(CATEGORIES));
+let searchQuery = '';
+let simulation;
+let updateCount = 0;
+
+// ─── Initialize Data ─────────────────────────────────────
+function initData() {
+    nodes = TOPIC_POOL.map((t, i) => ({
+        id: t.name,
+        category: t.category,
+        heat: t.baseHeat + Math.round((Math.random() - 0.5) * 10),
+        mentions: Math.round(t.baseHeat * 10 + Math.random() * 200),
+        velocity: Math.round((Math.random() - 0.3) * 30),
+    }));
+
+    links = RELATIONSHIP_RULES.map(([s, t]) => ({
+        source: s,
+        target: t,
+        strength: 0.3 + Math.random() * 0.7,
+    }));
+}
+
+// ─── D3 Graph Setup ──────────────────────────────────────
+const svg = d3.select('#graph');
+const container = svg.append('g');
+const linkGroup = container.append('g').attr('class', 'links');
+const nodeGroup = container.append('g').attr('class', 'nodes');
+
+// Zoom
+svg.call(d3.zoom()
+    .scaleExtent([0.3, 4])
+    .on('zoom', (event) => container.attr('transform', event.transform))
+);
+
+// Arrow marker
+svg.append('defs').append('marker')
+    .attr('id', 'arrowhead')
+    .attr('viewBox', '0 -5 10 10')
+    .attr('refX', 20)
+    .attr('refY', 0)
+    .attr('markerWidth', 6)
+    .attr('markerHeight', 6)
+    .attr('orient', 'auto')
+    .append('path')
+    .attr('d', 'M0,-5L10,0L0,5')
+    .attr('fill', '#475569');
+
+function getFilteredData() {
+    const fNodes = nodes.filter(n => {
+        const catOk = activeFilters.has(n.category);
+        const searchOk = !searchQuery || n.id.toLowerCase().includes(searchQuery.toLowerCase());
+        return catOk && searchOk;
+    });
+    const nodeIds = new Set(fNodes.map(n => n.id));
+    const fLinks = links.filter(l => {
+        const sid = typeof l.source === 'object' ? l.source.id : l.source;
+        const tid = typeof l.target === 'object' ? l.target.id : l.target;
+        return nodeIds.has(sid) && nodeIds.has(tid);
+    });
+    return { nodes: fNodes, links: fLinks };
+}
+
+function renderGraph() {
+    const { width, height } = svg.node().getBoundingClientRect();
+    const { nodes: fNodes, links: fLinks } = getFilteredData();
+
+    // Links
+    const link = linkGroup.selectAll('line').data(fLinks, d => {
+        const sid = typeof d.source === 'object' ? d.source.id : d.source;
+        const tid = typeof d.target === 'object' ? d.target.id : d.target;
+        return sid + '-' + tid;
+    });
+    link.exit().transition().duration(300).attr('stroke-opacity', 0).remove();
+    const linkEnter = link.enter().append('line')
+        .attr('stroke', '#334155')
+        .attr('stroke-width', d => d.strength * 2.5)
+        .attr('stroke-opacity', 0);
+    linkEnter.transition().duration(500).attr('stroke-opacity', 0.5);
+    const linkMerge = linkEnter.merge(link);
+
+    // Nodes
+    const node = nodeGroup.selectAll('g.node').data(fNodes, d => d.id);
+    node.exit().transition().duration(300).attr('opacity', 0).remove();
+
+    const nodeEnter = node.enter().append('g')
+        .attr('class', 'node')
+        .attr('opacity', 0)
+        .call(d3.drag()
+            .on('start', dragStart)
+            .on('drag', dragging)
+            .on('end', dragEnd)
+        );
+
+    nodeEnter.append('circle')
+        .attr('fill', d => CATEGORIES[d.category].color)
+        .attr('r', 0)
+        .attr('cursor', 'pointer');
+
+    nodeEnter.append('circle')
+        .attr('class', 'glow')
+        .attr('fill', 'none')
+        .attr('r', 0);
+
+    nodeEnter.append('text')
+        .attr('text-anchor', 'middle')
+        .attr('dy', d => getRadius(d) + 14)
+        .attr('fill', '#cbd5e1')
+        .attr('font-size', '11px')
+        .attr('font-weight', '500')
+        .attr('pointer-events', 'none')
+        .text(d => d.id);
+
+    nodeEnter.transition().duration(500).attr('opacity', 1);
+    nodeEnter.select('circle').transition().duration(500).attr('r', d => getRadius(d));
+    nodeEnter.select('.glow').transition().duration(500)
+        .attr('r', d => getRadius(d) + 4)
+        .attr('stroke', d => CATEGORIES[d.category].color)
+        .attr('stroke-opacity', 0.2)
+        .attr('stroke-width', 3);
+
+    const nodeMerge = nodeEnter.merge(node);
+    nodeMerge.select('circle:not(.glow)')
+        .transition().duration(600)
+        .attr('r', d => getRadius(d))
+        .attr('fill', d => CATEGORIES[d.category].color);
+    nodeMerge.select('text')
+        .transition().duration(600)
+        .attr('dy', d => getRadius(d) + 14);
+
+    // Events
+    nodeMerge.on('mouseover', showTooltip).on('mouseout', hideTooltip).on('click', showDetail);
+
+    // Simulation
+    if (simulation) simulation.stop();
+    simulation = d3.forceSimulation(fNodes)
+        .force('link', d3.forceLink(fLinks).id(d => d.id).distance(120).strength(d => d.strength * 0.3))
+        .force('charge', d3.forceManyBody().strength(-300))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(d => getRadius(d) + 20))
+        .force('x', d3.forceX(width / 2).strength(0.05))
+        .force('y', d3.forceY(height / 2).strength(0.05))
+        .alphaDecay(0.015)
+        .velocityDecay(0.4)
+        .on('tick', () => {
+            linkMerge
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y);
+            nodeMerge.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+
+    updateStats(fNodes, fLinks);
+    updateTrendingList(fNodes);
+}
+
+function getRadius(d) {
+    return Math.max(8, Math.min(28, d.heat / 4));
+}
+
+// ─── Drag ────────────────────────────────────────────────
+function dragStart(event, d) {
+    if (!event.active) simulation.alphaTarget(0.3).restart();
+    d.fx = d.x; d.fy = d.y;
+}
+function dragging(event, d) { d.fx = event.x; d.fy = event.y; }
+function dragEnd(event, d) {
+    if (!event.active) simulation.alphaTarget(0);
+    d.fx = null; d.fy = null;
+}
+
+// ─── Tooltip ─────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+function showTooltip(event, d) {
+    const cat = CATEGORIES[d.category];
+    tooltip.innerHTML = `
+        <div class="tooltip-title">${d.id}</div>
+        <span class="tooltip-category" style="background:${cat.color}22;color:${cat.color}">${cat.label}</span>
+        <div class="tooltip-stat"><span>Heat Score</span><span>${d.heat}</span></div>
+        <div class="tooltip-stat"><span>Mentions</span><span>${d.mentions.toLocaleString()}</span></div>
+        <div class="tooltip-stat"><span>Velocity</span><span>${d.velocity > 0 ? '+' : ''}${d.velocity}%</span></div>
+    `;
+    const rect = document.querySelector('.graph-container').getBoundingClientRect();
+    tooltip.style.left = (event.clientX - rect.left + 16) + 'px';
+    tooltip.style.top = (event.clientY - rect.top - 10) + 'px';
+    tooltip.classList.add('visible');
+}
+function hideTooltip() { tooltip.classList.remove('visible'); }
+
+// ─── Detail Panel ────────────────────────────────────────
+const detailPanel = document.getElementById('detailPanel');
+const detailContent = document.getElementById('detailContent');
+document.getElementById('detailClose').addEventListener('click', () => detailPanel.classList.remove('visible'));
+
+function showDetail(event, d) {
+    const cat = CATEGORIES[d.category];
+    const connected = links
+        .filter(l => {
+            const sid = typeof l.source === 'object' ? l.source.id : l.source;
+            const tid = typeof l.target === 'object' ? l.target.id : l.target;
+            return sid === d.id || tid === d.id;
+        })
+        .map(l => {
+            const sid = typeof l.source === 'object' ? l.source.id : l.source;
+            const tid = typeof l.target === 'object' ? l.target.id : l.target;
+            return sid === d.id ? tid : sid;
+        });
+
+    detailContent.innerHTML = `
+        <div class="detail-title">${d.id}</div>
+        <span class="detail-category" style="background:${cat.color}22;color:${cat.color}">${cat.label}</span>
+        <div class="detail-stats">
+            <div class="detail-stat-row"><span class="label">Heat Score</span><span class="value">${d.heat}</span></div>
+            <div class="detail-stat-row"><span class="label">Mentions</span><span class="value">${d.mentions.toLocaleString()}</span></div>
+            <div class="detail-stat-row"><span class="label">Velocity</span><span class="value" style="color:${d.velocity >= 0 ? '#10b981' : '#ef4444'}">${d.velocity > 0 ? '+' : ''}${d.velocity}%</span></div>
+            <div class="detail-stat-row"><span class="label">Connections</span><span class="value">${connected.length}</span></div>
+        </div>
+        <div class="detail-connections">
+            <h4>Connected Topics</h4>
+            ${connected.map(c => `<span class="connection-chip">${c}</span>`).join('')}
+        </div>
+    `;
+    detailPanel.classList.add('visible');
+}
+
+// ─── Sidebar: Filters ────────────────────────────────────
+function renderFilters() {
+    const container = document.getElementById('filterContainer');
+    container.innerHTML = '';
+
+    // "All" button
+    const allBtn = document.createElement('button');
+    allBtn.className = 'filter-btn' + (activeFilters.size === Object.keys(CATEGORIES).length ? ' active' : '');
+    allBtn.innerHTML = `<span class="filter-dot" style="background:#64748b"></span> All Topics <span class="filter-count">${nodes.length}</span>`;
+    allBtn.addEventListener('click', () => {
+        if (activeFilters.size === Object.keys(CATEGORIES).length) {
+            activeFilters.clear();
+        } else {
+            activeFilters = new Set(Object.keys(CATEGORIES));
+        }
+        renderFilters();
+        renderGraph();
+    });
+    container.appendChild(allBtn);
+
+    for (const [key, cat] of Object.entries(CATEGORIES)) {
+        const count = nodes.filter(n => n.category === key).length;
+        const btn = document.createElement('button');
+        btn.className = 'filter-btn' + (activeFilters.has(key) ? ' active' : '');
+        btn.innerHTML = `<span class="filter-dot" style="background:${cat.color}"></span> ${cat.label} <span class="filter-count">${count}</span>`;
+        btn.addEventListener('click', () => {
+            if (activeFilters.has(key)) activeFilters.delete(key);
+            else activeFilters.add(key);
+            renderFilters();
+            renderGraph();
+        });
+        container.appendChild(btn);
+    }
+}
+
+// ─── Sidebar: Stats ──────────────────────────────────────
+function updateStats(fNodes, fLinks) {
+    document.getElementById('statTopics').textContent = fNodes.length;
+    document.getElementById('statConnections').textContent = fLinks.length;
+    const cats = new Set(fNodes.map(n => n.category));
+    document.getElementById('statCategories').textContent = cats.size;
+    document.getElementById('statUpdates').textContent = updateCount;
+}
+
+// ─── Sidebar: Trending List ──────────────────────────────
+function updateTrendingList(fNodes) {
+    const sorted = [...fNodes].sort((a, b) => b.heat - a.heat).slice(0, 10);
+    const list = document.getElementById('trendingList');
+    list.innerHTML = sorted.map((n, i) => `
+        <div class="trending-item" data-id="${n.id}">
+            <span class="trending-rank">${i + 1}</span>
+            <span class="filter-dot" style="background:${CATEGORIES[n.category].color}"></span>
+            <span class="trending-name">${n.id}</span>
+            <span class="trending-heat">${n.heat}</span>
+        </div>
+    `).join('');
+
+    list.querySelectorAll('.trending-item').forEach(el => {
+        el.addEventListener('click', () => {
+            const id = el.dataset.id;
+            const node = nodes.find(n => n.id === id);
+            if (node) {
+                showDetail(null, node);
+                // Center on node
+                if (node.x !== undefined) {
+                    const { width, height } = svg.node().getBoundingClientRect();
+                    svg.transition().duration(500).call(
+                        d3.zoom().transform,
+                        d3.zoomIdentity.translate(width / 2 - node.x, height / 2 - node.y)
+                    );
+                }
+            }
+        });
+    });
+}
+
+// ─── Search ──────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    renderGraph();
+});
+
+// ─── Dynamic Updates (simulated live data) ───────────────
+function dynamicUpdate() {
+    // Randomly adjust heat and velocity
+    nodes.forEach(n => {
+        const delta = Math.round((Math.random() - 0.5) * 8);
+        n.heat = Math.max(20, Math.min(100, n.heat + delta));
+        n.velocity = Math.round((Math.random() - 0.4) * 30);
+        n.mentions += Math.round(Math.random() * 50);
+    });
+
+    // Occasionally add/remove a link
+    if (Math.random() < 0.2 && links.length > 20) {
+        const idx = Math.floor(Math.random() * links.length);
+        links.splice(idx, 1);
+    }
+    if (Math.random() < 0.25) {
+        const a = nodes[Math.floor(Math.random() * nodes.length)];
+        const b = nodes[Math.floor(Math.random() * nodes.length)];
+        if (a && b && a.id !== b.id) {
+            const exists = links.some(l => {
+                const sid = typeof l.source === 'object' ? l.source.id : l.source;
+                const tid = typeof l.target === 'object' ? l.target.id : l.target;
+                return (sid === a.id && tid === b.id) || (sid === b.id && tid === a.id);
+            });
+            if (!exists) {
+                links.push({ source: a.id, target: b.id, strength: 0.3 + Math.random() * 0.5 });
+            }
+        }
+    }
+
+    updateCount++;
+    renderGraph();
+}
+
+// ─── Init ────────────────────────────────────────────────
+initData();
+renderFilters();
+renderGraph();
+
+// Update every 3 seconds
+setInterval(dynamicUpdate, 3000);
+</script>
+
+</body>
+</html>

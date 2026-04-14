@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cruise Control System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #e2e8f0;
+        }
+
+        h1 {
+            margin-bottom: 15px;
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #00d4ff, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+        }
+
+        .main-layout {
+            display: flex;
+            width: 95%;
+            max-width: 1400px;
+            gap: 20px;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .system-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .system-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 450px;
+        }
+
+        .connections {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .signal-path {
+            fill: none;
+            stroke: #334155;
+            stroke-width: 3;
+            stroke-dasharray: 8, 4;
+        }
+
+        .signal-flow {
+            fill: none;
+            stroke: url(#gradient1);
+            stroke-width: 4;
+            stroke-dasharray: 15, 8;
+            stroke-linecap: round;
+            opacity: 0.9;
+            filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.6));
+        }
+
+        .signal-flow-reverse {
+            fill: none;
+            stroke: url(#gradient2);
+            stroke-width: 4;
+            stroke-dasharray: 15, 8;
+            stroke-linecap: round;
+            opacity: 0.9;
+            filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.6));
+        }
+
+        .block {
+            position: absolute;
+            width: 140px;
+            height: 85px;
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            border: 2px solid #3b82f6;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.15s ease;
+            overflow: hidden;
+        }
+
+        .block::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.2), transparent);
+            transition: left 0.2s;
+        }
+
+        .block.active::before {
+            left: 100%;
+        }
+
+        .block.braking {
+            border-color: #ef4444;
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            animation: brakePulse 0.3s infinite alternate;
+        }
+
+        @keyframes brakePulse {
+            from { box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+            to { box-shadow: 0 0 30px rgba(239, 68, 68, 0.6); }
+        }
+
+        .block-icon {
+            font-size: 1.6rem;
+            margin-bottom: 3px;
+        }
+
+        .block-title {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #f8fafc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .block-subtitle {
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .block-input { top: 150px; left: 20px; border-color: #10b981; }
+        .block-controller { top: 150px; left: 220px; }
+        .block-engine { top: 150px; left: 420px; border-color: #f59e0b; }
+        .block-car { top: 150px; left: 620px; border-color: #ef4444; }
+        .block-sensor { top: 320px; left: 420px; border-color: #8b5cf6; border-style: dashed; }
+
+        .label {
+            position: absolute;
+            font-size: 0.7rem;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .label-ref { top: 115px; left: 30px; }
+        .label-error { top: 115px; left: 240px; }
+        .label-throttle { top: 115px; left: 440px; }
+        .label-speed { top: 115px; left: 640px; color: #10b981; }
+        .label-feedback { top: 295px; left: 450px; color: #8b5cf6; }
+
+        .car-sprite {
+            position: absolute;
+            width: 50px;
+            height: 25px;
+            z-index: 10;
+            will-change: transform, left, top;
+        }
+
+        .car-body {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            border-radius: 8px 16px 8px 8px;
+            position: relative;
+            animation: carBounce 0.3s infinite alternate;
+            transition: all 0.15s;
+        }
+
+        .car-body.braking {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            animation: brakeShake 0.1s infinite;
+        }
+
+        .car-body.emergency {
+            background: linear-gradient(135deg, #7f1d1d, #450a0a);
+            animation: emergencyShake 0.08s infinite;
+        }
+
+        @keyframes brakeShake {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(-1px); }
+        }
+
+        @keyframes emergencyShake {
+            0%, 100% { transform: translateX(0) translateY(0); }
+            25% { transform: translateX(-2px) translateY(-1px); }
+            75% { transform: translateX(2px) translateY(1px); }
+        }
+
+        .car-body::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: 8px;
+            width: 20px;
+            height: 12px;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            border-radius: 4px 8px 0 0;
+        }
+
+        .brake-lights {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 6px;
+            height: 6px;
+            background: #7f1d1d;
+            border-radius: 50%;
+            opacity: 0;
+            transition: all 0.15s;
+        }
+
+        .brake-lights.on {
+            opacity: 1;
+            background: #ff0000;
+            box-shadow: -12px 0 0 #ff0000, 0 0 15px #ff0000, -12px 0 15px #ff0000;
+            animation: brakeLightFlash 0.15s infinite alternate;
+        }
+
+        .brake-lights.emergency {
+            opacity: 1;
+            background: #ff0000;
+            box-shadow: -12px 0 0 #ff0000, 0 0 30px #ff0000, -12px 0 30px #ff0000, 0 0 50px #ffaa00;
+            animation: emergencyLightFlash 0.08s infinite alternate;
+        }
+
+        @keyframes brakeLightFlash {
+            from { opacity: 0.9; box-shadow: -12px 0 0 #ff0000, 0 0 15px #ff0000; }
+            to { opacity: 1; box-shadow: -12px 0 0 #ff0000, 0 0 25px #ff0000; }
+        }
+
+        @keyframes emergencyLightFlash {
+            from { opacity: 1; box-shadow: -12px 0 0 #ff0000, 0 0 30px #ff0000; }
+            to { opacity: 1; box-shadow: -12px 0 0 #ff0000, 0 0 50px #ff0000, 0 0 70px #ffaa00; }
+        }
+
+        .wheel {
+            position: absolute;
+            bottom: -6px;
+            width: 14px;
+            height: 14px;
+            background: #1e293b;
+            border-radius: 50%;
+            border: 2px solid #475569;
+            animation: rotate 0.3s linear infinite;
+        }
+
+        .wheel.front { right: 6px; }
+        .wheel.rear { left: 6px; }
+        .wheel.braking { animation: rotate 0.5s linear infinite; border-color: #ef4444; }
+        .wheel.emergency { animation: rotate 0.8s linear infinite; border-color: #7f1d1d; border-width: 3px; }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes carBounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-2px); }
+        }
+
+        .speed-particles {
+            position: absolute;
+            right: -15px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 30px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8));
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+
+        .speed-particles.accel {
+            opacity: 1;
+            background: linear-gradient(90deg, transparent, #10b981);
+        }
+
+        .speed-particles.brake {
+            opacity: 1;
+            left: -25px;
+            right: auto;
+            background: linear-gradient(270deg, transparent, #ef4444);
+        }
+
+        .speed-particles.emergency {
+            opacity: 1;
+            left: -35px;
+            right: auto;
+            width: 50px;
+            background: linear-gradient(270deg, transparent, #7f1d1d, #ff0000);
+        }
+
+        .speedometer {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #334155;
+            border-radius: 15px;
+            padding: 15px 25px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .speed-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #00d4ff;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+            transition: all 0.15s;
+        }
+
+        .speed-value.cruising {
+            color: #10b981;
+            text-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .speed-value.overspeed {
+            color: #ef4444;
+            text-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+            animation: speedWarning 0.3s infinite alternate;
+        }
+
+        .speed-value.emergency {
+            color: #7f1d1d;
+            text-shadow: 0 0 25px rgba(127, 29, 29, 0.8);
+            animation: emergencyWarning 0.15s infinite alternate;
+        }
+
+        @keyframes speedWarning {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        @keyframes emergencyWarning {
+            from { transform: scale(1); color: #ef4444; }
+            to { transform: scale(1.1); color: #ff0000; }
+        }
+
+        .speed-unit {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin-top: 3px;
+        }
+
+        .set-speed {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #334155;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .set-speed span { color: #10b981; font-weight: bold; }
+
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 3px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-start:disabled {
+            background: #334155;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: white;
+            box-shadow: 0 3px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-stop:disabled {
+            background: #334155;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-hill {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            box-shadow: 0 3px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-hill:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(245, 158, 11, 0.4);
+        }
+
+        .btn-downhill {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            box-shadow: 0 3px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-downhill:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-brake {
+            background: linear-gradient(135deg, #7f1d1d, #dc2626);
+            color: white;
+            box-shadow: 0 3px 12px rgba(127, 29, 29, 0.3);
+        }
+
+        .btn-brake:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(127, 29, 29, 0.4);
+        }
+
+        .disturbance {
+            position: absolute;
+            top: 100px;
+            left: 450px;
+            font-size: 1.6rem;
+            font-weight: bold;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.15s;
+            z-index: 20;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .disturbance.show { opacity: 1; }
+        .disturbance.uphill { color: #f59e0b; animation: hillUp 1.2s ease-in-out; }
+        .disturbance.downhill { color: #3b82f6; animation: hillDown 1.2s ease-in-out; }
+        .disturbance.emergency { color: #ef4444; animation: emergencyAnim 0.4s ease-in-out infinite; }
+
+        @keyframes hillUp {
+            0%, 100% { transform: translateY(-20px) rotate(0deg); }
+            50% { transform: translateY(0) rotate(-10deg); }
+        }
+
+        @keyframes hillDown {
+            0%, 100% { transform: translateY(-20px) rotate(0deg); }
+            50% { transform: translateY(0) rotate(10deg); }
+        }
+
+        @keyframes emergencyAnim {
+            0%, 100% { transform: translateY(-20px) scale(1); }
+            50% { transform: translateY(0) scale(1.1); }
+        }
+
+        .signal-value {
+            position: absolute;
+            background: rgba(0, 212, 255, 0.9);
+            color: #0f172a;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            transition: all 0.15s;
+        }
+
+        .signal-value.brake { background: rgba(239, 68, 68, 0.9); color: white; }
+        .signal-value.emergency { background: rgba(127, 29, 29, 0.95); color: white; border: 1px solid #ff0000; }
+
+        .pulse-ring {
+            position: absolute;
+            border: 2px solid #00d4ff;
+            border-radius: 50%;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .pulse-ring.brake { border-color: #ef4444; }
+        .pulse-ring.emergency { border-color: #7f1d1d; border-width: 3px; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        .mode-indicator {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            padding: 6px 12px;
+            background: rgba(15, 23, 42, 0.9);
+            border-radius: 15px;
+            border: 1px solid #334155;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .mode-indicator.accelerating { color: #10b981; border-color: #10b981; }
+        .mode-indicator.braking { color: #ef4444; border-color: #ef4444; }
+        .mode-indicator.cruising { color: #00d4ff; border-color: #00d4ff; }
+        .mode-indicator.emergency { color: #7f1d1d; border-color: #ef4444; animation: emergencyBorder 0.4s infinite alternate; }
+
+        @keyframes emergencyBorder {
+            from { border-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.3); }
+            to { border-color: #ff0000; box-shadow: 0 0 15px rgba(255, 0, 0, 0.6); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Closed-Loop Cruise Control</h1>
+
+    <div class="main-layout">
+        <!-- Center System Animation -->
+        <div class="system-wrapper">
+            <div class="system-container">
+                <svg class="connections" viewBox="0 0 800 450">
+                    <defs>
+                        <linearGradient id="gradient1" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" style="stop-color:#00d4ff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#7c3aed;stop-opacity:1" />
+                        </linearGradient>
+                        <linearGradient id="gradient2" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" style="stop-color:#ef4444;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#dc2626;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    
+                    <path class="signal-path" d="M 160 192 L 220 192" />
+                    <path class="signal-path" d="M 360 192 L 420 192" />
+                    <path class="signal-path" d="M 560 192 L 620 192" />
+                    <path class="signal-path" d="M 760 192 L 800 192 L 800 362 L 560 362" />
+                    <path class="signal-path" d="M 490 362 L 420 362" />
+                    <path class="signal-path" d="M 290 255 L 290 362" />
+                    
+                    <path id="flow1" class="signal-flow" d="M 160 192 L 220 192" style="opacity: 0" />
+                    <path id="flow2" class="signal-flow" d="M 360 192 L 420 192" style="opacity: 0" />
+                    <path id="flow2-brake" class="signal-flow-reverse" d="M 360 192 L 420 192" style="opacity: 0" />
+                    <path id="flow3" class="signal-flow" d="M 560 192 L 620 192" style="opacity: 0" />
+                    <path id="flow4" class="signal-flow" d="M 760 192 L 800 192 L 800 362 L 560 362" style="opacity: 0" />
+                </svg>
+
+                <div class="mode-indicator" id="modeIndicator">Standby</div>
+
+                <div class="block block-input" id="block-input">
+                    <div class="block-icon">🎯</div>
+                    <div class="block-title">Reference</div>
+                    <div class="block-subtitle">100 km/h</div>
+                </div>
+
+                <div class="block block-controller" id="block-controller">
+                    <div class="block-icon">🧠</div>
+                    <div class="block-title">Controller</div>
+                    <div class="block-subtitle">PID Logic</div>
+                </div>
+
+                <div class="block block-engine" id="block-engine">
+                    <div class="block-icon">⚙️</div>
+                    <div class="block-title">Engine/Brake</div>
+                    <div class="block-subtitle">Throttle/Brake</div>
+                </div>
+
+                <div class="block block-car" id="block-car">
+                    <div class="block-icon">🚗</div>
+                    <div class="block-title">Vehicle</div>
+                    <div class="block-subtitle">Dynamics</div>
+                </div>
+
+                <div class="block block-sensor" id="block-sensor">
+                    <div class="block-icon">📡</div>
+                    <div class="block-title">Sensor</div>
+                    <div class="block-subtitle">Speedometer</div>
+                </div>
+
+                <div class="label label-ref">Set Speed</div>
+                <div class="label label-error">Error</div>
+                <div class="label label-throttle">Control</div>
+                <div class="label label-speed">Actual Speed</div>
+                <div class="label label-feedback">Feedback</div>
+
+                <div class="car-sprite" id="car" style="left: 160px; top: 180px;">
+                    <div class="car-body" id="carBody">
+                        <div class="wheel front" id="wheelFront"></div>
+                        <div class="wheel rear" id="wheelRear"></div>
+                        <div class="brake-lights" id="brakeLights"></div>
+                    </div>
+                    <div class="speed-particles" id="particles"></div>
+                </div>
+
+                <div class="disturbance" id="disturbance">⛰️ Hill!</div>
+
+                <div class="signal-value" id="val-error" style="top: 165px; left: 260px;">Error: 0</div>
+                <div class="signal-value" id="val-control" style="top: 165px; left: 460px;">Neutral</div>
+                <div class="signal-value" id="val-speed" style="top: 165px; left: 660px;">100 km/h</div>
+
+                <div class="speedometer">
+                    <div class="speed-value" id="speed-display">100</div>
+                    <div class="speed-unit">km/h</div>
+                    <div class="set-speed">Target: <span>100</span> km/h</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn-start" id="startBtn" onclick="startAnimation()">Start Cruise</button>
+                <button class="btn-stop" id="stopBtn" onclick="stopAnimation()" disabled>Stop Simulation</button>
+                <button class="btn-hill" id="uphillBtn" onclick="triggerDisturbance('uphill')" disabled>Uphill ⛰️</button>
+                <button class="btn-downhill" id="downhillBtn" onclick="triggerDisturbance('downhill')" disabled>Downhill ⛷️</button>
+                <button class="btn-brake" id="brakeBtn" onclick="triggerDisturbance('brake')" disabled>Hard Brake 🛑</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let animationRunning = false;
+        let currentSpeed = 50;
+        let targetSpeed = 100;
+        let isBraking = false;
+        let isEmergency = false;
+        let animationId = null;
+
+        const car = document.getElementById('car');
+        const carBody = document.getElementById('carBody');
+        const brakeLights = document.getElementById('brakeLights');
+        const wheels = document.querySelectorAll('.wheel');
+        const particles = document.getElementById('particles');
+        
+        const blocks = {
+            input: document.getElementById('block-input'),
+            controller: document.getElementById('block-controller'),
+            engine: document.getElementById('block-engine'),
+            car: document.getElementById('block-car'),
+            sensor: document.getElementById('block-sensor')
+        };
+        
+        const flows = {
+            1: document.getElementById('flow1'),
+            2: document.getElementById('flow2'),
+            '2-brake': document.getElementById('flow2-brake'),
+            3: document.getElementById('flow3'),
+            4: document.getElementById('flow4')
+        };
+        
+        const speedDisplay = document.getElementById('speed-display');
+        const modeIndicator = document.getElementById('modeIndicator');
+        const distEl = document.getElementById('disturbance');
+
+        const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        function setCarPosition(left, top) {
+            car.style.left = left + 'px';
+            car.style.top = top + 'px';
+        }
+
+        function highlightBlock(blockName, braking = false, emergency = false) {
+            Object.values(blocks).forEach(b => b.classList.remove('active', 'braking'));
+            if (blocks[blockName]) {
+                blocks[blockName].classList.add('active');
+                if (braking || emergency) blocks[blockName].classList.add('braking');
+                createPulse(blocks[blockName], emergency);
+            }
+        }
+
+        function createPulse(element, isEmergency = false) {
+            const pulse = document.createElement('div');
+            pulse.className = 'pulse-ring' + (isEmergency ? ' emergency' : isBraking ? ' brake' : '');
+            pulse.style.width = element.offsetWidth + 'px';
+            pulse.style.height = element.offsetHeight + 'px';
+            pulse.style.left = element.offsetLeft + 'px';
+            pulse.style.top = element.offsetTop + 'px';
+            pulse.style.animation = isEmergency ? 'pulse 0.25s ease-out' : 'pulse 0.3s ease-out';
+            document.querySelector('.system-container').appendChild(pulse);
+            setTimeout(() => pulse.remove(), isEmergency ? 250 : 300);
+        }
+
+        function showFlow(flowId, isBrake = false) {
+            const flow = isBrake ? flows['2-brake'] : flows[flowId];
+            if (flow) {
+                flow.style.opacity = '1';
+                setTimeout(() => flow.style.opacity = '0', isEmergency ? 300 : 400);
+            }
+        }
+
+        function updateSpeed(newSpeed) {
+            // When cruising (close to target), force display to exactly 100
+            if (Math.abs(newSpeed - targetSpeed) < 0.5) {
+                currentSpeed = targetSpeed;
+                speedDisplay.textContent = targetSpeed;
+                speedDisplay.classList.add('cruising');
+            } else {
+                currentSpeed = Math.max(0, Math.min(150, newSpeed));
+                speedDisplay.textContent = Math.round(currentSpeed);
+                speedDisplay.classList.remove('cruising');
+            }
+            
+            document.getElementById('val-speed').textContent = currentSpeed.toFixed(1) + ' km/h';
+            
+            speedDisplay.classList.remove('overspeed', 'emergency');
+            if (isEmergency) {
+                speedDisplay.classList.add('emergency');
+            } else if (currentSpeed > targetSpeed + 2) {
+                speedDisplay.classList.add('overspeed');
+                speedDisplay.style.color = '#ef4444';
+            } else if (Math.abs(currentSpeed - targetSpeed) < 1) {
+                speedDisplay.style.color = '#10b981';
+            } else if (currentSpeed < targetSpeed) {
+                speedDisplay.style.color = '#f59e0b';
+            }
+        }
+
+        function updateBrakeVisuals(active, emergency = false) {
+            isBraking = active;
+            isEmergency = emergency;
+            
+            carBody.classList.remove('braking', 'emergency');
+            brakeLights.classList.remove('on', 'emergency');
+            wheels.forEach(w => w.classList.remove('braking', 'emergency'));
+            particles.classList.remove('brake', 'emergency');
+            
+            if (emergency) {
+                carBody.classList.add('emergency');
+                brakeLights.classList.add('emergency');
+                wheels.forEach(w => w.classList.add('emergency'));
+                particles.classList.add('emergency');
+            } else if (active) {
+                carBody.classList.add('braking');
+                brakeLights.classList.add('on');
+                wheels.forEach(w => w.classList.add('braking'));
+                particles.classList.add('brake');
+            }
+        }
+
+        function updateMode(mode) {
+            modeIndicator.className = 'mode-indicator';
+            
+            if (mode === 'accelerating') {
+                modeIndicator.classList.add('accelerating');
+                modeIndicator.textContent = '● Accelerating';
+                particles.classList.add('accel');
+            } else if (mode === 'braking') {
+                modeIndicator.classList.add('braking');
+                modeIndicator.textContent = '● Braking';
+            } else if (mode === 'cruising') {
+                modeIndicator.classList.add('cruising');
+                modeIndicator.textContent = '● Cruising';
+                particles.classList.remove('accel', 'brake', 'emergency');
+            } else if (mode === 'emergency') {
+                modeIndicator.classList.add('emergency');
+                modeIndicator.textContent = '🛑 EMERGENCY';
+            } else if (mode === 'standby') {
+                modeIndicator.textContent = 'Standby';
+            }
+        }
+
+        function updateExplanation(error) {
+            // Explanation panel removed
+        }
+
+        function triggerDisturbance(type) {
+            distEl.classList.remove('uphill', 'downhill', 'emergency', 'show');
+            void distEl.offsetWidth;
+            distEl.classList.add('show');
+            
+            if (type === 'uphill') {
+                currentSpeed -= 20;
+                distEl.textContent = '⛰️ Uphill!';
+                distEl.classList.add('uphill');
+                updateBrakeVisuals(false, false);
+            } else if (type === 'downhill') {
+                currentSpeed += 22;
+                distEl.textContent = '⛷️ Downhill!';
+                distEl.classList.add('downhill');
+                updateBrakeVisuals(false, false);
+            } else if (type === 'brake') {
+                currentSpeed -= 25;
+                distEl.textContent = '🛑 HARD BRAKE!';
+                distEl.classList.add('emergency');
+                distEl.style.color = '#ef4444';
+                updateBrakeVisuals(true, true);
+                updateMode('emergency');
+            }
+            
+            updateSpeed(currentSpeed);
+            updateExplanation();
+            
+            if (type !== 'brake') {
+                setTimeout(() => distEl.classList.remove('show'), 2000);
+            } else {
+                setTimeout(() => {
+                    distEl.classList.remove('show');
+                    updateBrakeVisuals(false, false);
+                }, 2500);
+            }
+        }
+
+        async function animateCarThroughSystem() {
+            const error = targetSpeed - currentSpeed;
+            const absError = Math.abs(error);
+            
+            highlightBlock('controller', isBraking, isEmergency);
+            showFlow(1, isBraking);
+            
+            // HIGH ACCELERATION RATE: 0.6 multiplier for faster response
+            let adjustment;
+            if (isEmergency) {
+                adjustment = -8; // Rapid deceleration for emergency
+                updateMode('emergency');
+            } else if (absError < 0.5) {
+                adjustment = 0;
+                currentSpeed = targetSpeed; // Force exact target when cruising
+                updateMode('cruising');
+            } else if (error > 0) {
+                adjustment = error * 0.6; // HIGH gain for fast acceleration
+                updateMode('accelerating');
+                updateBrakeVisuals(false, false);
+            } else {
+                adjustment = error * 0.6; // HIGH gain for fast braking
+                updateMode('braking');
+                updateBrakeVisuals(true, false);
+            }
+            
+            const valError = document.getElementById('val-error');
+            valError.textContent = `Error: ${error > 0 ? '+' : ''}${error.toFixed(1)}`;
+            if (isEmergency) valError.classList.add('emergency');
+            else valError.classList.remove('emergency');
+            valError.style.opacity = '1';
+            
+            updateExplanation(error);
+            
+            // FAST ANIMATION: 400ms per segment
+            await animateCar(220, 180, 500);
+            await sleep(80);
+            
+            highlightBlock('engine', isBraking, isEmergency);
+            showFlow(2, isBraking);
+            
+            const valControl = document.getElementById('val-control');
+            if (isEmergency) {
+                valControl.textContent = '🛑 MAX BRAKE';
+                valControl.classList.add('emergency');
+            } else if (error > 1) {
+                valControl.textContent = '+ Throttle';
+                valControl.classList.remove('brake', 'emergency');
+            } else if (error < -1) {
+                valControl.textContent = '- Brake';
+                valControl.classList.add('brake');
+                valControl.classList.remove('emergency');
+            } else {
+                valControl.textContent = 'Cruising';
+                valControl.classList.remove('brake', 'emergency');
+            }
+            valControl.style.opacity = '1';
+            
+            await animateCar(420, 180, 500);
+            
+            if (animationRunning) {
+                updateSpeed(currentSpeed + adjustment);
+            }
+            
+            await sleep(50);
+            
+            highlightBlock('car', isBraking, isEmergency);
+            showFlow(3, isBraking);
+            
+            await animateCar(620, 180, 400);
+            if (!isBraking && !isEmergency) particles.style.opacity = '1';
+            await sleep(80);
+            particles.style.opacity = '0';
+            await sleep(50);
+            
+            highlightBlock('sensor', isBraking, isEmergency);
+            showFlow(4, isBraking);
+            
+            // FAST FEEDBACK LOOP
+            await animateCar(760, 180, 380);
+            await animateCar(800, 180, 260);
+            await animateCar(800, 345, 380);
+            await animateCar(560, 345, 380);
+            
+            valError.style.opacity = '0';
+            document.getElementById('val-control').style.opacity = '0';
+            
+            car.style.transition = 'all 0.2s ease';
+            setCarPosition(160, 180);
+            await sleep(200);
+            car.style.transition = 'none';
+            
+            if (isEmergency) {
+                isEmergency = false;
+                updateBrakeVisuals(false, false);
+            }
+        }
+
+        function animateCar(targetLeft, targetTop, duration) {
+            const startLeft = parseInt(car.style.left) || 160;
+            const startTop = parseInt(car.style.top) || 180;
+            const startTime = performance.now();
+            
+            return new Promise(resolve => {
+                function step(currentTime) {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const easeProgress = 1 - Math.pow(1 - progress, 3);
+                    
+                    setCarPosition(
+                        startLeft + (targetLeft - startLeft) * easeProgress,
+                        startTop + (targetTop - startTop) * easeProgress
+                    );
+                    
+                    if (progress < 1) {
+                        animationId = requestAnimationFrame(step);
+                    } else {
+                        resolve();
+                    }
+                }
+                animationId = requestAnimationFrame(step);
+            });
+        }
+
+        async function startAnimation() {
+            if (animationRunning) return;
+            animationRunning = true;
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('uphillBtn').disabled = false;
+            document.getElementById('downhillBtn').disabled = false;
+            document.getElementById('brakeBtn').disabled = false;
+            
+            setCarPosition(160, 180);
+            highlightBlock('input');
+            updateMode('cruising');
+            
+            while (animationRunning) {
+                await animateCarThroughSystem();
+                // Short delay when cruising at exactly 100
+                if (Math.abs(currentSpeed - targetSpeed) < 0.5 && !isEmergency) {
+                    await sleep(300);
+                }
+            }
+        }
+
+        function stopAnimation() {
+            animationRunning = false;
+            if (animationId) cancelAnimationFrame(animationId);
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('uphillBtn').disabled = true;
+            document.getElementById('downhillBtn').disabled = true;
+            document.getElementById('brakeBtn').disabled = true;
+            
+            updateMode('standby');
+            
+            // Reset visuals
+            updateBrakeVisuals(false, false);
+            Object.values(blocks).forEach(b => b.classList.remove('active', 'braking'));
+            speedDisplay.classList.remove('cruising', 'overspeed', 'emergency');
+        }
+
+        // Initialize
+        updateSpeed(100);
+        updateExplanation(0);
+    </script>
+
+</body>
+</html>
